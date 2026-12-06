@@ -5,11 +5,12 @@ by John Allbritten and contributors, a bonsai tree that grows in the
 terminal (C, ncursesw with panels). Upstream is the `upstream` remote; the
 `asciiverse` branch carries the changes below.
 
-Built from upstream `master` at `bca4e74` (2026-09-23), not the v1.4.2 tag
-(2025-06-19): the 17 commits since add tests, text placement with `-T` and
-`-g`, safer message drawing, and trees that are redrawn instead of lost when
-the terminal is resized. That last one matters for a screensaver. Upstream
-has tagged nothing after v1.4.2, so the version here is 1.4.2+20260923.
+Built from upstream `master` at `9d63520` (2026-10-25, merged on
+2026-12-06), not the v1.4.2 tag (2025-06-19): the commits since add tests,
+text placement with `-T` and `-g`, safer message drawing, a `--version`
+option, and trees that are redrawn at the terminal's new size instead of
+lost when it is resized. That last one matters for a screensaver. Upstream
+has tagged nothing after v1.4.2, so the version here is 1.4.2+20261025.
 
 ## Licence
 
@@ -50,7 +51,9 @@ https://salsa.debian.org/rgson/cbonsai.git, branch `debian/latest`.
 - **Windows build with MinGW and PDCurses**, all behind `_WIN32` or
   `PDCURSES`: a `wcwidth()` (the Windows C library has none) after Markus
   Kuhn's public-domain one, with the main combining ranges; `resizeterm()`
-  mapped to PDCurses' `resize_term()`; no `SIGWINCH` handler; `-T` reopens
+  mapped to PDCurses' `resize_term()`; no `SIGWINCH` handler, and no
+  terminal size query with `ioctl()` on a resize (`resizeterm(0, 0)` asks
+  PDCurses instead); `-T` reopens
   the console as `CONIN$` instead of `ctermid()`; folders made with
   `_mkdir()`. `nanosleep()` comes from winpthreads (`-lpthread`).
 
@@ -58,6 +61,8 @@ https://salsa.debian.org/rgson/cbonsai.git, branch `debian/latest`.
 
 - `asciiverse/build.sh` and `asciiverse/package.sh` build and pack one
   target; the compiler and curses libraries come from the environment.
+  `--version` prints the release tag (`$TAG`, passed into the Alpine
+  build), else `git describe`.
 - `.github/workflows/release.yml`: av archives for Linux (static musl,
   x86-64 and ARM64, upstream's tests run on the static build), macOS
   (x86-64 and ARM64, system ncurses) and Windows (x86-64, wide PDCurses
