@@ -1,7 +1,8 @@
 .POSIX:
 CC	?= cc
 PKG_CONFIG	?= pkg-config
-CFLAGS	+= -Wall -Wextra -Wshadow -Wpointer-arith -Wcast-qual -pedantic $(shell $(PKG_CONFIG) --cflags ncursesw panelw)
+VERSION		?= $(shell git describe --tags --always --dirty 2>/dev/null || echo unknown)
+CFLAGS	+= -DCBONSAI_VERSION='"$(VERSION)"' -Wall -Wextra -Wshadow -Wpointer-arith -Wcast-qual -pedantic $(shell $(PKG_CONFIG) --cflags ncursesw panelw)
 LDLIBS	= $(shell $(PKG_CONFIG) --libs ncursesw panelw || echo "-lncursesw -ltinfo -lpanelw")
 PREFIX	= /usr/local
 DATADIR	= $(PREFIX)/share

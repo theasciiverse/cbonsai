@@ -37,6 +37,10 @@ assert_rejects() {
 
 help=$($binary --help)
 assert_contains 'help documents -T' "$help" '-T, --text-origin=ROW,COL'
+assert_contains 'help documents version option' "$help" '-V, --version'
+version=$($binary --version)
+assert_contains 'version prints program name' "$version" 'cbonsai '
+assert_contains 'short version option works' "$($binary -V)" 'cbonsai '
 assert_contains 'help documents -g' "$help" '-g, --geometry=ROW,COL'
 
 assert_rejects 'rejects malformed geometry' -g invalid
@@ -118,6 +122,16 @@ if command -v script >/dev/null 2>&1; then
 		else
 			fail 'renders stdin text with -T ROW,COL'
 		fi
+	fi
+
+	if command -v python3 >/dev/null 2>&1; then
+		if python3 tests/test_resize.py "$binary"; then
+			:
+		else
+			fail 'redraws after terminal resize'
+		fi
+	else
+		printf '%s\n' 'skip: terminal resize test requires python3'
 	fi
 else
 	printf '%s\n' 'skip: pseudo-terminal smoke tests require script'

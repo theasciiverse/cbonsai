@@ -73,6 +73,9 @@ cbonsai is a beautifully random bonsai tree generator.
 *-h*, *--help*
 	show help
 
+*-V*, *--version*
+	show version
+
 # AUTHORS
 
 Maintained by John Allbritten <me@johnallbritten.com>, who is assisted by other

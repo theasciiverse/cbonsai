@@ -114,6 +114,7 @@ Options:
   -C, --load=FILE        Load progress from file [default: as for --save]
   -v, --verbose          Increase output verbosity
   -h, --help             Show help
+  -V, --version          Show version
 ```
 
 ## Tips

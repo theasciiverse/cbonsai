@@ -15,6 +15,8 @@ CFLAGS="${CFLAGS:--O2}"
 LDFLAGS="${LDFLAGS:-}"
 LIBS="${LIBS:-$(pkg-config --libs ncursesw panelw 2>/dev/null || echo -lpanelw -lncursesw)}"
 EXE="${EXE:-}"
+# what --version prints: the release tag ($TAG, set by the workflow), else git
+VERSION="${VERSION:-${TAG:-$(git describe --tags --always 2>/dev/null || echo unknown)}}"
 mkdir -p out
-$CC $CFLAGS -Wall -Wextra cbonsai.c $LDFLAGS $LIBS -o "out/cbonsai$EXE"
+$CC $CFLAGS -DCBONSAI_VERSION="\"$VERSION\"" -Wall -Wextra cbonsai.c $LDFLAGS $LIBS -o "out/cbonsai$EXE"
 echo "built cbonsai$EXE"

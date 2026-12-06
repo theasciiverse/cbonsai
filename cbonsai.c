@@ -54,6 +54,15 @@ int wcwidth(wchar_t wc) {
 }
 #endif
 
+#ifndef _WIN32
+#include <sys/ioctl.h>
+#include <termios.h>
+#endif
+
+#ifndef CBONSAI_VERSION
+#define CBONSAI_VERSION "unknown"
+#endif
+
 #define COLOR_WOOD_BRIGHT COLOR_PAIR(4)
 #define COLOR_WOOD_DARK COLOR_PAIR(2)
 #define COLOR_LEAF_BRIGHT COLOR_PAIR(3)
@@ -300,6 +309,7 @@ void printHelp(void) {
 	        "  -C, --load=FILE        load progress from file [default: as for --save]\n"
 	        "  -v, --verbose          increase output verbosity\n"
 	        "  -h, --help             show help\n"
+	        "  -V, --version          show version\n"
     );
 }
 
@@ -346,14 +356,19 @@ void drawWins(const struct config *conf, struct ncursesObjects *objects) {
 	// clean up old objects
 	delObjects(objects);
 	// create windows
-	objects->baseWin = newwin(conf->baseHeight, conf->baseWidth, conf->baseOriginY, conf->baseOriginX);
+	objects->baseWin = NULL;
+	objects->basePanel = NULL;
+	if (conf->baseWidth > 0 && conf->baseHeight > 0) {
+		objects->baseWin = newwin(conf->baseHeight, conf->baseWidth,
+				conf->baseOriginY, conf->baseOriginX);
+		if (objects->baseWin) {
+			objects->basePanel = new_panel(objects->baseWin);
+			drawBase(objects->baseWin, conf->baseType);
+		}
+	}
+
 	objects->treeWin = newwin(conf->baseOriginY, getmaxx(stdscr), 0, 0);
-
-	// create tree and base panels
-	objects->basePanel = new_panel(objects->baseWin);
 	objects->treePanel = new_panel(objects->treeWin);
-
-	drawBase(objects->baseWin, conf->baseType);
 }
 
 // roll (randomize) a given die
@@ -961,6 +976,12 @@ void setBaseGeometry(struct config *conf) {
 
 	getmaxyx(stdscr, rows, cols);
 	if (conf->automaticBasePosition) {
+		// A base wider or taller than the terminal cannot be placed in a
+		// curses window. Hide it until the terminal is large enough again.
+		if (conf->baseWidth > cols || conf->baseHeight > rows) {
+			conf->baseWidth = 0;
+			conf->baseHeight = 0;
+		}
 		conf->baseOriginY = rows - conf->baseHeight;
 		conf->baseOriginX = (cols / 2) - (conf->baseWidth / 2);
 	}
@@ -968,7 +989,20 @@ void setBaseGeometry(struct config *conf) {
 
 void init(struct config *conf, struct ncursesObjects *objects, int resizing) {
 	if (resizing) {
-		resizeterm(0, 0);
+#ifndef _WIN32
+		struct winsize terminalSize;
+		if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &terminalSize) == 0 &&
+				terminalSize.ws_row > 0 && terminalSize.ws_col > 0) {
+			int currentRows, currentColumns;
+			getmaxyx(stdscr, currentRows, currentColumns);
+			if (currentRows != terminalSize.ws_row || currentColumns != terminalSize.ws_col)
+				resizeterm(terminalSize.ws_row, terminalSize.ws_col);
+		} else
+#endif
+		{
+			resizeterm(0, 0);
+		}
+		clearok(curscr, TRUE);
 		erase();
 	} else {
 		savetty();	// save terminal settings
@@ -1070,7 +1104,11 @@ void redrawCurrentTree(struct config *conf, struct ncursesObjects *objects,
 		srand(conf->seed);
 		init(conf, objects, 1);
 		result = growTree(conf, objects, myCounters, replayUntil);
-		replayUntil = myCounters->growthSteps;
+		// A second resize can interrupt replay before it reaches the saved
+		// progress. Keep replaying to that checkpoint rather than treating the
+		// partial reconstruction as the tree's new growth state.
+		if (result == growthResize && myCounters->growthSteps > replayUntil)
+			replayUntil = myCounters->growthSteps;
 	}
 }
 
@@ -1271,6 +1309,7 @@ int main(int argc, char* argv[]) {
 		{"load", required_argument, NULL, 'C'},
 		{"verbose", no_argument, NULL, 'v'},
 		{"help", no_argument, NULL, 'h'},
+		{"version", no_argument, NULL, 'V'},
 		{0, 0, 0, 0}
 	};
 
@@ -1282,7 +1321,7 @@ int main(int argc, char* argv[]) {
 	// parse arguments
 	int option_index = 0;
 	int c;
-	while ((c = getopt_long(argc, argv, ":lt:iw:Sm:T:b:g:c:k:M:L:ps:C:W:vh", long_options, &option_index)) != -1) {
+	while ((c = getopt_long(argc, argv, ":lt:iw:Sm:T:b:g:c:k:M:L:ps:C:W:vVh", long_options, &option_index)) != -1) {
 		switch (c) {
 		case 'l':
 			conf.live = 1;
@@ -1466,6 +1505,10 @@ int main(int argc, char* argv[]) {
 			printHelp();
 			return 0;
 			break;
+
+		case 'V':
+			printf("cbonsai %s\n", CBONSAI_VERSION);
+			return 0;
 		}
 	}
 
@@ -1547,7 +1590,8 @@ int main(int argc, char* argv[]) {
 		finish(&conf, &myCounters);
 
 		// overlay all windows onto stdscr
-		overlay(objects.baseWin, stdscr);
+		if (objects.baseWin)
+			overlay(objects.baseWin, stdscr);
 		overlay(objects.treeWin, stdscr);
 		if (objects.messageBorderWin)
 			overwrite(objects.messageBorderWin, stdscr);
@@ -1556,19 +1600,19 @@ int main(int argc, char* argv[]) {
 
 		printstdscr();
 	} else {
-		// Static mode waits for any key, but preserves the tree across resize.
-		nodelay(objects.treeWin, FALSE);
-		keypad(objects.treeWin, TRUE);
+		// Poll so resize events can be handled while waiting for a key.
+		timeout(100);
+		keypad(stdscr, TRUE);
 		while (true) {
-			int key = wgetch(objects.treeWin);
+			int key = wgetch(stdscr);
 			if (takeResizeEvent(key)) {
 				redrawCurrentTree(&conf, &objects, &myCounters);
-				nodelay(objects.treeWin, FALSE);
-				keypad(objects.treeWin, TRUE);
 				continue;
 			}
-			finish(&conf, &myCounters);
-			break;
+			if (key != ERR) {
+				finish(&conf, &myCounters);
+				break;
+			}
 		}
 	}
 
