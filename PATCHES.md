@@ -97,3 +97,11 @@ any key quits, and the tree in progress is saved and grown on next time.
 - **How to play it, at the top of README.md.** A short note on installing and
   starting it with av, or from a release archive; the original text follows
   unchanged.
+
+## Windows ARM64
+
+- v1.4.2+20261025-av.2 adds a native Windows ARM64 build (aarch64-pc-windows-gnu),
+  cross-built like the x64 one, with llvm-mingw 20261202 (pinned by
+  sha256) in place of apt's MinGW-w64; no source change.
+- macOS archives in v1.4.2+20261025-av.2 are carried over unchanged from v1.4.2+20261025-av.1 (Mac
+  runners oversubscribed; no Mac-side change).
